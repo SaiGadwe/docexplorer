@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}{{ doc.title }}{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-start mb-4">
+  <div class="d-flex gap-2 align-items-center">
+    <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div>
+      <h5 class="fw-bold mb-0">{{ doc.title }}</h5>
+      <span class="text-muted small">{{ doc.uploaded_at|date:"M j, Y" }}</span>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ doc.file.url }}" class="btn btn-sm btn-outline-secondary" target="_blank">
+      <i class="bi bi-download me-1"></i>Download
+    </a>
+    {% if doc.status == 'failed' or doc.status == 'pending' %}
+    <form method="post" action="{% url 'doc_reextract' doc.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-warning">
+        <i class="bi bi-arrow-clockwise me-1"></i>Re-extract
+      </button>
+    </form>
+    {% endif %}
+    <a href="{% url 'doc_delete' doc.pk %}" class="btn btn-sm btn-outline-danger">
+      <i class="bi bi-trash me-1"></i>Delete
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Info card -->
+  <div class="col-md-3">
+    <div class="card shadow-sm">
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush small">
+          <li class="list-group-item d-flex justify-content-between py-2">
+            <span class="text-muted">Type</span>
+            <span class="badge bg-light text-dark border text-uppercase">{{ doc.file_type }}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between py-2">
+            <span class="text-muted">Size</span><span>{{ doc.size_display }}</span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between py-2">
+            <span class="text-muted">Pages</span><span>{{ doc.page_count|default:"—" }}</span>
+          </li>
+          {% if doc.status == 'ready' %}
+          <li class="list-group-item d-flex justify-content-between py-2">
+            <span class="text-muted">Words</span><span>{{ doc.text.word_count|default:"—" }}</span>
+          </li>
+          {% endif %}
+          <li class="list-group-item d-flex justify-content-between py-2">
+            <span class="text-muted">Status</span>
+            <span class="badge {{ doc.badge }}">{{ doc.get_status_display }}</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Text panel -->
+  <div class="col-md-9">
+    {% if doc.status == 'ready' %}
+
+      <ul class="nav nav-tabs" id="textTabs">
+        <li class="nav-item">
+          <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-preview">Preview</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-pages">By Page</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-full">Full Text</button>
+        </li>
+      </ul>
+
+      <div class="tab-content border border-top-0 rounded-bottom bg-white shadow-sm">
+
+        <div class="tab-pane fade show active p-3" id="tab-preview">
+          <p class="text-muted small mb-2">First 1,000 characters of extracted text.</p>
+          <pre class="doc-text">{{ doc.text.full_text|truncatechars:1000 }}</pre>
+        </div>
+
+        <div class="tab-pane fade p-3" id="tab-pages">
+          <div class="accordion" id="pagesAcc">
+            {% for page in pages %}
+            <div class="accordion-item">
+              <h2 class="accordion-header">
+                <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} py-2"
+                        type="button" data-bs-toggle="collapse"
+                        data-bs-target="#pg-{{ page.page }}">
+                  Page {{ page.page }}
+                  <span class="ms-2 text-muted small">({{ page.text|wordcount }} words)</span>
+                </button>
+              </h2>
+              <div id="pg-{{ page.page }}"
+                   class="accordion-collapse collapse {% if forloop.first %}show{% endif %}">
+                <div class="accordion-body p-2">
+                  {% if page.text %}
+                    <pre class="doc-text">{{ page.text }}</pre>
+                  {% else %}
+                    <em class="text-muted small">No text found (may be a scanned page).</em>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="tab-pane fade p-3" id="tab-full">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="text-muted small">{{ doc.text.word_count }} words</span>
+            <button class="btn btn-sm btn-outline-secondary" onclick="copyText()">
+              <i class="bi bi-clipboard me-1"></i>Copy
+            </button>
+          </div>
+          <pre class="doc-text" id="fullText">{{ doc.text.full_text }}</pre>
+        </div>
+
+      </div>
+
+    {% elif doc.status == 'failed' %}
+      <div class="card shadow-sm border-danger text-center p-4">
+        <i class="bi bi-exclamation-circle text-danger fs-2"></i>
+        <p class="mt-2 mb-3 text-muted">Extraction failed. The file may be a scanned image PDF.</p>
+        <form method="post" action="{% url 'doc_reextract' doc.pk %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning btn-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i>Try Again
+          </button>
+        </form>
+      </div>
+
+    {% else %}
+      <div class="card shadow-sm text-center p-4 text-muted">
+        <i class="bi bi-hourglass-split fs-2 opacity-50"></i>
+        <p class="mt-2 mb-0">Extraction pending…</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function copyText() {
+  navigator.clipboard.writeText(document.getElementById('fullText').innerText)
+    .then(() => {
+      const btn = document.querySelector('[onclick="copyText()"]');
+      btn.innerHTML = '<i class="bi bi-check me-1"></i>Copied!';
+      setTimeout(() => btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy', 2000);
+    });
+}
+</script>
+{% endblock %}

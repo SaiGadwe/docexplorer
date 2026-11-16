@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block title %}Upload Document{% endblock %}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i>
+      </a>
+      <h5 class="mb-0 fw-bold">Upload Document</h5>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <div class="text-center p-3 mb-4 rounded" style="background:#f0f7ff; border:2px dashed #93c5fd;">
+          <i class="bi bi-file-earmark-arrow-up text-primary fs-1"></i>
+          <p class="mb-0 text-muted small mt-2">
+            <strong>PDF</strong> or <strong>DOCX</strong> &nbsp;·&nbsp; Max <strong>20 MB</strong>
+          </p>
+        </div>
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {{ form|crispy }}
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+              <i class="bi bi-cloud-upload me-1"></i>Upload
+            </button>
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

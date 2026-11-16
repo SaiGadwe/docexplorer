@@ -1,0 +1,17 @@
+body { font-family: system-ui, -apple-system, sans-serif; }
+
+.doc-text {
+  font-size: 0.82rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f8fafc;
+  border: 1px solid #dee2e6;
+  border-radius: 0.4rem;
+  padding: 1rem;
+  max-height: 480px;
+  overflow-y: auto;
+  margin: 0;
+}
+
+.card { border-radius: 0.6rem; }
