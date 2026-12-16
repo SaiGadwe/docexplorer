@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 # 📄 DocExplorer
 
@@ -17,7 +17,7 @@
 
 | Upload & dashboard | Document analysis |
 |:---:|:---:|
-| ![Dashboard](Screenshot (41).png) | ![Analysis](Screenshot 2026-12-16 083624.png) |
+| ![Dashboard](docs/screenshots/screenshot-1.png) | ![Analysis](docs/screenshots/screenshot-2.png) |
 
 ---
 
