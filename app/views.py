@@ -5,7 +5,15 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from .models import Document, DocumentText
 from .forms import RegisterForm, UploadForm
+import logging
+from django.core.cache import cache
+from . import nlp, llm
 from .extraction import extract
+
+logger = logging.getLogger(__name__)
+
+NLP_TABS = [('summary', 'Summary'), ('insights', 'Insights'), ('tone', 'Tone & Entities'),
+            ('ask', 'Ask'), ('quiz', 'Quiz')]
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
@@ -70,14 +78,44 @@ def upload(request):
 
 @login_required
 def doc_detail(request, pk):
-    doc   = get_object_or_404(Document, pk=pk, owner=request.user)
-    pages = []
+    doc = get_object_or_404(Document, pk=pk, owner=request.user)
+    ctx = {'nlp_tabs': NLP_TABS, 'doc': doc, 'pages': [], 'analysis': None, 'q': '', 'results': [],
+           'similar': [], 'ai_answer': None, 'ai_error': None,
+           'ai_enabled': llm.enabled(), 'active_tab': ''}
     if doc.status == Document.STATUS_READY:
         try:
-            pages = json.loads(doc.text.pages_json or '[]')
+            dt = doc.text
+            pages = json.loads(dt.pages_json or '[]')
         except (DocumentText.DoesNotExist, json.JSONDecodeError):
-            pages = []
-    return render(request, 'app/detail.html', {'doc': doc, 'pages': pages})
+            dt, pages = None, []
+        ctx['pages'] = pages
+        if dt:
+            key = f'nlp:{doc.pk}:{len(dt.full_text)}:{dt.word_count}'
+            analysis = cache.get(key)
+            if analysis is None:
+                try:
+                    analysis = nlp.analyse(pages)
+                    cache.set(key, analysis, 3600)
+                except Exception:
+                    logger.exception('NLP analysis failed for doc %s', doc.pk)
+                    analysis = {'error': 'Analysis failed for this file.'}
+            ctx['analysis'] = analysis
+
+            others = DocumentText.objects.filter(
+                document__owner=request.user, document__status=Document.STATUS_READY
+            ).select_related('document')
+            items = [{'pk': o.document_id, 'title': o.document.title, 'text': o.full_text}
+                     for o in others if o.full_text.strip()]
+            ctx['similar'] = nlp.similar_documents(doc.pk, items)
+
+            q = request.GET.get('q', '').strip()[:300]
+            if q:
+                ctx['q'] = q
+                ctx['active_tab'] = 'ask'
+                ctx['results'] = nlp.search(pages, q)
+                if ctx['results'] and request.GET.get('ai'):
+                    ctx['ai_answer'], ctx['ai_error'] = llm.ask(q, ctx['results'])
+    return render(request, 'app/detail.html', ctx)
 
 
 # ── Re-extract ────────────────────────────────────────────────────────────────

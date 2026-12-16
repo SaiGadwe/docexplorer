@@ -1,0 +1,150 @@
+{% with a=analysis %}
+{% if not a or a.error %}
+  {% for key, label in nlp_tabs %}
+  <div class="tab-pane fade p-3" id="tab-{{ key }}">
+    <em class="text-muted small">{% if a.error %}{{ a.error }}{% else %}No analysis available.{% endif %}</em>
+  </div>
+  {% endfor %}
+{% else %}
+
+{# ───────── Summary ───────── #}
+<div class="tab-pane fade p-3" id="tab-summary">
+  <div class="row g-2 mb-3 text-center">
+    <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="fs-5 fw-bold">{{ a.stats.words }}</div><div class="small text-muted">words</div></div></div>
+    <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="fs-5 fw-bold">{{ a.stats.sentences }}</div><div class="small text-muted">sentences</div></div></div>
+    <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="fs-5 fw-bold">{{ a.stats.reading_minutes }} min</div><div class="small text-muted">reading time</div></div></div>
+    <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="fs-5 fw-bold">{{ a.stats.level }}</div><div class="small text-muted">Flesch {{ a.stats.flesch }} · grade {{ a.stats.grade }}</div></div></div>
+  </div>
+
+  <h6 class="fw-bold">Auto summary</h6>
+  <p class="text-muted small mb-2">Top {{ a.summary.sentences|length }} of {{ a.summary.total }} sentences, ranked by TextRank (a PageRank graph over sentence similarity).</p>
+  <ul class="list-group list-group-flush mb-3">
+    {% for s in a.summary.sentences %}
+    <li class="list-group-item px-0">{{ s.text }} <span class="badge bg-light text-dark border">p.{{ s.page }}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="small text-muted mb-0">Average sentence: {{ a.stats.avg_sentence_len }} words · Unique words: {{ a.stats.unique_words }} ({{ a.stats.diversity }}% of all words)</p>
+</div>
+
+{# ───────── Insights ───────── #}
+<div class="tab-pane fade p-3" id="tab-insights">
+  <h6 class="fw-bold">Keywords</h6>
+  <p class="text-muted small mb-2">TF-IDF scores each word (and two-word phrase) by how distinctive it is across sentences.</p>
+  <p>{% for k in a.keywords %}<span class="badge bg-primary-subtle text-primary-emphasis border me-1 mb-1">{{ k.keyword }} <span class="opacity-50">{{ k.score }}</span></span>{% endfor %}</p>
+
+  <h6 class="fw-bold mt-4">Most used words</h6>
+  <p class="text-muted small mb-2">Stopwords removed, then Porter stemming groups word forms (e.g. learn / learning / learned).</p>
+  {% for w in a.top_words %}
+  <div class="d-flex align-items-center gap-2 mb-1 small">
+    <span style="width:110px">{{ w.word }}</span>
+    <div class="progress flex-grow-1" style="height:10px"><div class="progress-bar" style="width:{{ w.bar }}%"></div></div>
+    <span class="text-muted" style="width:70px">{{ w.count }}{% if w.variants > 1 %} <span title="{{ w.variants }} word forms merged">({{ w.variants }} forms)</span>{% endif %}</span>
+  </div>
+  {% endfor %}
+
+  <h6 class="fw-bold mt-4">Topics</h6>
+  {% if a.topics %}
+  <p class="text-muted small mb-2">LDA topic modelling splits the text into hidden themes. "Share" is how much of the document each theme covers.</p>
+  <div class="row g-2">
+    {% for t in a.topics %}
+    <div class="col-md-6"><div class="border rounded p-2 small">
+      <strong>Topic {{ t.id }}</strong> <span class="text-muted">· {{ t.share }}% of text</span><br>
+      {% for w in t.words %}<span class="badge bg-light text-dark border me-1">{{ w }}</span>{% endfor %}
+    </div></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted small">The document is too short for topic modelling (needs about 24+ sentences).</p>
+  {% endif %}
+
+  {% if similar %}
+  <h6 class="fw-bold mt-4">Similar documents</h6>
+  <p class="text-muted small mb-2">TF-IDF vectors compared with cosine similarity.</p>
+  <ul class="list-group">
+    {% for d in similar %}
+    <li class="list-group-item d-flex justify-content-between small"><a href="{% url 'doc_detail' d.pk %}">{{ d.title }}</a><span class="badge bg-secondary">{{ d.score }}% similar</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <details class="mt-4 small">
+    <summary class="fw-bold">Techniques used in this app</summary>
+    <table class="table table-sm mt-2 mb-0">
+      <tr><td>Tokenisation, stopwords, stemming</td><td>Regex tokenizer, scikit-learn stopword list, Porter stemmer</td></tr>
+      <tr><td>Keywords</td><td>TF-IDF with 1-2 word n-grams</td></tr>
+      <tr><td>Summary</td><td>TextRank (cosine similarity graph + PageRank)</td></tr>
+      <tr><td>Topics</td><td>Latent Dirichlet Allocation</td></tr>
+      <tr><td>Sentiment</td><td>VADER lexicon and rules</td></tr>
+      <tr><td>Entities</td><td>spaCy NER (or rule-based fallback)</td></tr>
+      <tr><td>Ask / search</td><td>Passage retrieval: TF-IDF + cosine similarity on stems</td></tr>
+      <tr><td>Quiz</td><td>Cloze generation from top TF-IDF terms and distractors</td></tr>
+      <tr><td>Similar documents</td><td>Document TF-IDF vectors + cosine similarity</td></tr>
+      <tr><td>Readability</td><td>Flesch Reading Ease, Flesch-Kincaid grade</td></tr>
+    </table>
+  </details>
+</div>
+
+{# ───────── Tone & entities ───────── #}
+<div class="tab-pane fade p-3" id="tab-tone">
+  <h6 class="fw-bold">Sentiment: {{ a.sentiment.label }} <span class="text-muted small">(score {{ a.sentiment.score }})</span></h6>
+  <p class="text-muted small mb-2">VADER scores every sentence from -1 to +1. Academic text is usually mostly neutral.</p>
+  <div class="progress mb-1" style="height:18px">
+    <div class="progress-bar bg-success" style="width:{{ a.sentiment.pos }}%">{{ a.sentiment.pos }}%</div>
+    <div class="progress-bar bg-secondary" style="width:{{ a.sentiment.neu }}%">{{ a.sentiment.neu }}%</div>
+    <div class="progress-bar bg-danger" style="width:{{ a.sentiment.neg }}%">{{ a.sentiment.neg }}%</div>
+  </div>
+  <p class="small text-muted">green positive · grey neutral · red negative sentences</p>
+  {% if a.sentiment.most_positive %}<p class="small"><strong>Most positive:</strong> {{ a.sentiment.most_positive.text }} <span class="badge bg-light text-dark border">p.{{ a.sentiment.most_positive.page }}</span></p>{% endif %}
+  {% if a.sentiment.most_negative %}<p class="small"><strong>Most negative:</strong> {{ a.sentiment.most_negative.text }} <span class="badge bg-light text-dark border">p.{{ a.sentiment.most_negative.page }}</span></p>{% endif %}
+
+  <h6 class="fw-bold mt-4">Named entities</h6>
+  <p class="text-muted small mb-2">{{ a.entities.method }}</p>
+  {% for g in a.entities.groups %}
+  <p class="small mb-2"><strong>{{ g.label }}:</strong>
+    {% for i in g.items %}<span class="badge bg-light text-dark border me-1">{{ i.text }}{% if i.count > 1 %} ×{{ i.count }}{% endif %}</span>{% endfor %}
+  </p>
+  {% empty %}<p class="text-muted small">No entities found.</p>{% endfor %}
+</div>
+
+{# ───────── Ask ───────── #}
+<div class="tab-pane fade p-3" id="tab-ask">
+  <p class="text-muted small">Ask a question. NLP search ranks passages by TF-IDF cosine similarity and shows the page.</p>
+  <form method="get" class="d-flex gap-2 mb-3">
+    <input name="q" value="{{ q }}" class="form-control" placeholder="e.g. what is overfitting?" required maxlength="300">
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if ai_enabled %}<button class="btn btn-outline-primary text-nowrap" type="submit" name="ai" value="1">Search + AI answer</button>{% endif %}
+  </form>
+  {% if not ai_enabled %}<p class="small text-muted">Optional: add a free <code>GEMINI_API_KEY</code> to <code>.env</code> to get written answers.</p>{% endif %}
+
+  {% if ai_answer %}<div class="alert alert-info small"><strong>AI answer (based only on the passages below):</strong><br>{{ ai_answer|linebreaksbr }}</div>{% endif %}
+  {% if ai_error %}<div class="alert alert-warning small">{{ ai_error }}</div>{% endif %}
+
+  {% for r in results %}
+  <div class="border rounded p-2 mb-2 small">
+    <span class="badge bg-secondary me-1">Page {{ r.page }}</span><span class="badge bg-success">{{ r.score }}% match</span>
+    <div class="mt-1">{{ r.html|safe }}</div>
+  </div>
+  {% empty %}
+    {% if q %}<p class="text-muted small">No matching passage found. Try other words.</p>{% endif %}
+  {% endfor %}
+</div>
+
+{# ───────── Quiz ───────── #}
+<div class="tab-pane fade p-3" id="tab-quiz">
+  {% if a.quiz %}
+  <p class="text-muted small">Auto-generated fill-in-the-blank questions. Keywords come from TF-IDF; wrong options are other keywords. Score: <strong id="quizScore">0</strong> / {{ a.quiz|length }}</p>
+  {% for q in a.quiz %}
+  <div class="quiz-q border rounded p-3 mb-3" data-answer="{{ q.answer }}">
+    <div class="mb-2"><strong>Q{{ forloop.counter }}.</strong> {{ q.question }} <span class="badge bg-light text-dark border">p.{{ q.page }}</span></div>
+    <div class="d-flex flex-wrap gap-2">
+      {% for o in q.options %}<button type="button" class="btn btn-sm btn-outline-secondary quiz-opt">{{ o }}</button>{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="text-muted small">Not enough suitable sentences to build a quiz from this file.</p>
+  {% endif %}
+</div>
+
+{% endif %}
+{% endwith %}

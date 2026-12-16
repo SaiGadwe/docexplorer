@@ -66,7 +66,7 @@
   <div class="col-md-9">
     {% if doc.status == 'ready' %}
 
-      <ul class="nav nav-tabs" id="textTabs">
+      <ul class="nav nav-tabs flex-wrap" id="textTabs">
         <li class="nav-item">
           <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-preview">Preview</button>
         </li>
@@ -76,6 +76,11 @@
         <li class="nav-item">
           <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-full">Full Text</button>
         </li>
+        {% for key, label in nlp_tabs %}
+        <li class="nav-item">
+          <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-{{ key }}">{{ label }}</button>
+        </li>
+        {% endfor %}
       </ul>
 
       <div class="tab-content border border-top-0 rounded-bottom bg-white shadow-sm">
@@ -122,6 +127,8 @@
           <pre class="doc-text" id="fullText">{{ doc.text.full_text }}</pre>
         </div>
 
+        {% include "app/_nlp_panes.html" %}
+
       </div>
 
     {% elif doc.status == 'failed' %}
@@ -149,6 +156,23 @@
 
 {% block extra_js %}
 <script>
+const startTab = "{{ active_tab|escapejs }}";
+if (startTab) {
+  const el = document.querySelector('[data-bs-target="#tab-' + startTab + '"]');
+  if (el) new bootstrap.Tab(el).show();
+}
+document.querySelectorAll('.quiz-q').forEach(q => {
+  q.querySelectorAll('.quiz-opt').forEach((btn, i) => btn.addEventListener('click', () => {
+    if (q.dataset.done) return;
+    q.dataset.done = '1';
+    const ans = parseInt(q.dataset.answer, 10);
+    q.querySelectorAll('.quiz-opt').forEach((o, j) => {
+      o.classList.remove('btn-outline-secondary');
+      o.classList.add(j === ans ? 'btn-success' : (o === btn ? 'btn-danger' : 'btn-outline-light'));
+    });
+    if (i === ans) { const sc = document.getElementById('quizScore'); sc.dataset.n = (+sc.dataset.n || 0) + 1; sc.textContent = sc.dataset.n; }
+  }));
+});
 function copyText() {
   navigator.clipboard.writeText(document.getElementById('fullText').innerText)
     .then(() => {
